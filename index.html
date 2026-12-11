@@ -137,6 +137,28 @@
     to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); opacity: 0; }
   }
 
+  /* 手機上「運動中＋開鏡頭」：緊湊排版，鏡頭放上面，說明、倒數、按鈕在同一個畫面 */
+  @media (max-width: 700px) {
+    body.running.camon main { padding-top: 10px; padding-bottom: 16px; }
+    body.running.camon main > h1, body.running.camon .sub { display: none; }
+    body.running.camon .toggle { flex: 1 1 0; min-height: 44px; font-size: 0.8rem; padding: 4px 8px; }
+    body.running.camon .runwrap { gap: 10px; }
+    body.running.camon #camSlotRun { order: -1; }
+    body.running.camon .cam { padding: 10px; margin-top: 10px; }
+    body.running.camon .cam h2, body.running.camon .camhint { display: none; }
+    body.running.camon .cam video { aspect-ratio: auto; height: 22vh; }
+    body.running.camon .verdict { margin-top: 6px; font-size: 1.05rem; padding: 6px 10px; }
+    body.running.camon .meter { margin-top: 6px; height: 8px; }
+    body.running.camon .runwrap > section { padding: 12px 14px; margin-top: 0; }
+    body.running.camon .step { margin-top: 6px; }
+    body.running.camon .aname { font-size: 1.4rem; margin: 0; }
+    body.running.camon .adesc { font-size: 0.95rem; margin-bottom: 6px; }
+    body.running.camon .phase { font-size: 1.05rem; padding: 4px 14px; vertical-align: middle; }
+    body.running.camon .clock { display: inline-block; vertical-align: middle; font-size: 2.6rem; margin: 0 0 0 14px; }
+    body.running.camon .dots { margin-top: 4px; }
+    body.running.camon .ctrl { margin-top: 10px; }
+    body.running.camon .ctrl > button { min-height: 52px; }
+  }
   @media (max-width: 700px) {
     html { font-size: 18px; }
     .runwrap.withcam { grid-template-columns: 1fr; }
@@ -368,6 +390,7 @@ function start() {
   run = { segs, i: -1, segStart: 0, total: segs.reduce((s, x) => s + x.dur, 0), before: 0, praises, timer: 0,
           paused: false, pausedAt: 0, lastDir: -1 };
   show("run");
+  window.scrollTo(0, 0);
   renderCtrl();
   keepAwake(true);
   enter(0);
@@ -557,6 +580,8 @@ function placeCam() {
   const running = !$("run").hidden;
   (running ? $("camSlotRun") : $("camSlotHome")).append(p);
   $("runwrap").classList.toggle("withcam", cam.on);
+  document.body.classList.toggle("running", running);
+  document.body.classList.toggle("camon", cam.on);
   p.hidden = !cam.on;
 }
 
