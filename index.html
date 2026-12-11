@@ -142,11 +142,14 @@
     body.running.camon main { padding-top: 10px; padding-bottom: 16px; }
     body.running.camon main > h1, body.running.camon .sub { display: none; }
     body.running.camon .toggle { flex: 1 1 0; min-height: 44px; font-size: 0.8rem; padding: 4px 8px; }
-    body.running.camon .runwrap { gap: 10px; }
-    body.running.camon #camSlotRun { order: -1; }
-    body.running.camon .cam { padding: 10px; margin-top: 10px; }
+    /* 整頁剛好一個螢幕高，多出來的空間全部給鏡頭畫面，下面不留白 */
+    body.running.camon main { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+    body.running.camon #run { flex: 1 1 auto; display: flex; flex-direction: column; }
+    body.running.camon .runwrap { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; }
+    body.running.camon #camSlotRun { order: -1; flex: 1 1 auto; display: flex; flex-direction: column; }
+    body.running.camon .cam { flex: 1 1 auto; display: flex; flex-direction: column; padding: 10px; margin-top: 10px; }
     body.running.camon .cam h2, body.running.camon .camhint { display: none; }
-    body.running.camon .cam video { aspect-ratio: auto; height: 22vh; }
+    body.running.camon .cam video { aspect-ratio: auto; flex: 1 1 0; height: 0; min-height: 18vh; }
     body.running.camon .verdict { margin-top: 6px; font-size: 1.05rem; padding: 6px 10px; }
     body.running.camon .meter { margin-top: 6px; height: 8px; }
     body.running.camon .runwrap > section { padding: 12px 14px; margin-top: 0; }
