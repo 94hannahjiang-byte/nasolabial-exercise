@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>法令紋小運動</title>
+<meta name="claude:search" content="跟著畫面做臉部小運動的計時工具：嘟嘴、吹嘴、鼓嘴、嘟嘴上下左右動，每個動作有文字說明和倒數。可以開語音口令，每做完一個動作會跳出鼓勵動畫和誇讚。暖色系、大字大按鈕，類似居家運動計時器。">
+<style>
+  :root {
+    --ink: #2b2420;
+    --muted: #6b5f57;
+    --line: #e6d9cf;
+    --bg: #fbf6f1;
+    --card: #ffffff;
+    --accent: #c2554a;
+    --accent-dark: #9e3f36;
+    --accent-bg: #fbe9e6;
+    --ok: #1f7a45;
+    --ok-bg: #e2f3e8;
+    --no: #8a5a00;
+    --no-bg: #fff1cc;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 20px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    line-height: 1.6;
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 18px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 0.2em 0 0.2em; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  section, .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-top: 16px;
+  }
+  h2 { font-size: 1.2rem; margin: 0 0 10px; }
+  [hidden] { display: none !important; }
+
+  /* 設定列 */
+  .toggles { display: flex; flex-wrap: wrap; gap: 10px; }
+  .toggle {
+    flex: 1 1 220px; min-height: 60px; font-size: 1rem; font-weight: 700;
+    border: 2px solid var(--accent); border-radius: 14px; background: #fff; color: var(--accent);
+    cursor: pointer; padding: 8px 14px;
+  }
+  .toggle[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+  /* 動作清單 */
+  .actions { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .actions li { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+  .num {
+    flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-bg); color: var(--accent-dark);
+    display: grid; place-items: center; font-weight: 800; font-size: 1.1rem;
+  }
+  .actions b { font-size: 1.1rem; }
+  .actions p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+  .note { color: var(--muted); font-size: 0.85rem; margin: 12px 0 0; }
+
+  .big {
+    display: block; width: 100%; min-height: 72px; margin-top: 16px; font-size: 1.4rem; font-weight: 800;
+    background: var(--accent); color: #fff; border: none; border-radius: 16px; cursor: pointer;
+  }
+  .big:active { background: var(--accent-dark); }
+  .ghost {
+    min-height: 60px; padding: 0 24px; font-size: 1.1rem; font-weight: 700;
+    border: 2px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); cursor: pointer;
+  }
+
+  /* 進行中 */
+  .runwrap { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  .runwrap.withcam { grid-template-columns: 1.2fr 1fr; }
+  .bar { height: 12px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.15s linear; }
+  .step { color: var(--muted); margin: 10px 0 0; font-weight: 600; }
+  .aname { font-size: 2rem; font-weight: 800; margin: 4px 0; line-height: 1.3; }
+  .adesc { font-size: 1.1rem; margin: 0 0 12px; }
+  .phase {
+    display: inline-block; font-size: 1.3rem; font-weight: 800; padding: 6px 18px; border-radius: 999px;
+    background: var(--accent-bg); color: var(--accent-dark);
+  }
+  .phase.rest { background: #eef2f6; color: #3d556b; }
+  .clock { font-size: 5.5rem; font-weight: 800; line-height: 1.1; margin: 8px 0; font-variant-numeric: tabular-nums; }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dots span { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent); }
+  .dots span.done { background: var(--accent); }
+  .dots span.now { background: var(--accent-bg); box-shadow: 0 0 0 4px var(--accent-bg); }
+  .dots em { font-style: normal; color: var(--muted); margin-left: 6px; }
+  .ctrl { display: flex; gap: 12px; margin-top: 18px; }
+  .ctrl > button { flex: 1 1 0; min-width: 0; }
+  .primary {
+    min-height: 60px; padding: 0 24px; font-size: 1.1rem; font-weight: 800;
+    border: none; border-radius: 14px; background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .primary:active { background: var(--accent-dark); }
+  .phase.paused { background: #eceae7; color: var(--muted); }
+
+  /* 鏡頭 */
+  .cam video {
+    width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #222; border-radius: 14px;
+    transform: scaleX(-1); display: block;
+  }
+  .verdict {
+    margin-top: 10px; font-size: 1.3rem; font-weight: 800; padding: 10px 14px; border-radius: 12px;
+    background: #f1ece8; color: var(--muted); text-align: center;
+  }
+  .verdict.ok { background: var(--ok-bg); color: var(--ok); }
+  .verdict.no { background: var(--no-bg); color: var(--no); }
+  .meter { margin-top: 8px; height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .meter > i { display: block; height: 100%; width: 0; background: var(--ok); transition: width 0.1s linear; }
+  .camhint { color: var(--muted); font-size: 0.85rem; margin: 8px 0 0; }
+  .cammsg { background: var(--no-bg); color: var(--no); border-radius: 12px; padding: 10px 14px; margin: 10px 0 0; font-size: 0.95rem; font-weight: 600; }
+
+  /* 完成 */
+  .done { text-align: center; }
+  .done .emoji { font-size: 4rem; }
+  .done h2 { font-size: 1.8rem; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 200px; }
+
+  /* 鼓勵動畫 */
+  .cele {
+    position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none;
+    background: rgba(251, 246, 241, 0.88); z-index: 10;
+  }
+  .cele-box { text-align: center; padding: 20px; animation: pop 0.5s cubic-bezier(.2,1.6,.4,1) both; }
+  .cele-emoji { font-size: 5rem; display: inline-block; animation: bounce 0.8s ease-in-out infinite alternate; }
+  .cele-text { font-size: 1.8rem; font-weight: 800; color: var(--accent-dark); margin-top: 8px; }
+  .cele-sub { color: var(--muted); font-size: 1.1rem; }
+  .spark {
+    position: absolute; left: 50%; top: 45%; font-size: 1.8rem;
+    animation: fly 1.4s ease-out forwards;
+  }
+  @keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes bounce { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-14px) rotate(6deg); } }
+  @keyframes fly {
+    from { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+    to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); opacity: 0; }
+  }
+
+  @media (max-width: 700px) {
+    html { font-size: 18px; }
+    .runwrap.withcam { grid-template-columns: 1fr; }
+    .clock { font-size: 4.5rem; }
+    .aname { font-size: 1.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cele-box, .cele-emoji, .spark { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>法令紋小運動</h1>
+  <p class="sub">跟著畫面做 <span id="actionCount"></span> 個動作，<span id="totalTime"></span>。</p>
+
+  <div class="toggles" role="group" aria-label="設定">
+    <button class="toggle" id="voiceBtn" type="button" aria-pressed="false">🔈 語音口令：關</button>
+    <button class="toggle" id="camBtn" type="button" aria-pressed="false">📷 鏡頭檢查：關</button>
+  </div>
+  <p class="cammsg" id="camMsg" role="status" hidden></p>
+
+  <!-- 首頁 -->
+  <div id="home">
+    <section>
+      <h2>今天要做的動作</h2>
+      <ol class="actions" id="actionList"></ol>
+      <p class="note">每個動作做 5 下，每下維持 5 秒（「上下左右動」每下繞一圈，每個方向約 2 秒），中間放鬆一下。用力適中就好，眉頭放鬆、不要皺眉，鬼臉做太多反而容易長川字紋。這個工具不是醫療建議，有疑問請詢問醫師。</p>
+      <button class="big" id="startBtn" type="button">開始</button>
+    </section>
+  </div>
+
+  <!-- 進行中 -->
+  <div id="run" hidden>
+    <div class="runwrap" id="runwrap">
+      <section>
+        <div class="bar" aria-hidden="true"><i id="totalBar"></i></div>
+        <p class="step" id="stepText"></p>
+        <div class="aname" id="aName"></div>
+        <p class="adesc" id="aDesc"></p>
+        <span class="phase" id="phase"></span>
+        <div class="clock" id="clock" aria-live="off"></div>
+        <div class="dots" id="dots"></div>
+        <div class="ctrl">
+          <button class="ghost" id="stopBtn" type="button">停止</button>
+          <button class="primary" id="resumeBtn" type="button" hidden>繼續</button>
+          <button class="ghost" id="endBtn" type="button" hidden>結束</button>
+        </div>
+      </section>
+      <div id="camSlotRun"></div>
+    </div>
+  </div>
+
+  <!-- 完成 -->
+  <div id="done" hidden>
+    <section class="done">
+      <div class="emoji">🎉</div>
+      <h2>今天這一套做完了！</h2>
+      <p><span id="doneCount"></span> 個動作都完成了，辛苦了。</p>
+      <div class="row">
+        <button class="big" id="againBtn" type="button">再做一次</button>
+        <button class="ghost" id="homeBtn" type="button" style="margin-top:16px">回首頁</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 鏡頭面板（在首頁和進行中之間移動） -->
+  <section class="cam" id="camPanel" hidden>
+    <h2>鏡頭檢查</h2>
+    <video id="video" playsinline muted></video>
+    <div class="verdict" id="verdict">準備中…</div>
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <p class="camhint">畫面只在這台裝置上即時判斷，不會錄影、不會儲存、不會上傳。</p>
+  </section>
+  <div id="camSlotHome"></div>
+</main>
+
+<div class="cele" id="cele" hidden aria-live="assertive">
+  <div class="cele-box">
+    <div class="cele-emoji" id="celeEmoji">🌟</div>
+    <div class="cele-text" id="celeText"></div>
+    <div class="cele-sub" id="celeSub"></div>
+  </div>
+</div>
+
+<script>
+// ================= 內容（示範用文字，可自行修改） =================
+const ACTIONS = [
+  { id: "pucker", name: "嘟嘴", desc: "雙唇往前噘起，像要親吻一樣，維持住。", cue: "嘟嘴。雙唇往前噘起，維持住。" },
+  { id: "blow",   name: "吹嘴", desc: "嘴唇收成小圓口，像慢慢吹熄蠟燭一樣輕輕吹氣。", cue: "吹嘴。嘴唇收成小圓口，慢慢吹氣。" },
+  { id: "puff",   name: "鼓嘴", desc: "閉上嘴，把空氣含在嘴裡，讓兩邊臉頰鼓起來。", cue: "鼓嘴。閉上嘴，讓臉頰鼓起來。" },
+  { id: "move",   name: "嘟嘴上下左右動", desc: "保持嘟嘴，嘴巴照順時針方向移動：上 → 右 → 下 → 左。", cue: "嘟嘴，照上、右、下、左的順序移動。",
+    hold: 9 }, // 每一下繞一整圈，每個方向 2.25 秒
+];
+
+const PRAISES = [
+  "太棒了！這個動作做得很到位",
+  "好厲害，又完成一個！",
+  "嘴角有在出力，繼續保持！",
+  "做得真好，臉部肌肉正在努力",
+  "很認真喔，給你一個讚！",
+  "漂亮！穩穩地做完了",
+  "節奏抓得很好，超棒！",
+  "完美！下一個也難不倒你",
+];
+const LAST_PRAISE = "最後一個也完成了！今天的你超棒";
+const EMOJIS = ["🌟", "👏", "💪", "✨", "🎉"];
+
+// 時間設定（秒）：每個動作做 5 下、每下 5 秒（「上下左右動」另外在上面設定為每下 9 秒）
+const T = { prep: 3, intro: 3, hold: 5, rest: 1.5, reps: 5, cele: 2.5 };
+const NUM = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+// 「嘟嘴上下左右動」：順時針 上 → 右 → 下 → 左（左右是以自己為準）
+// dx、dy 是嘴巴在「鏡頭原始畫面」裡該移動的方向：自己的右邊在原始畫面是 x 變小
+const DIRS = [
+  { label: "往上 ↑", say: "上", dx: 0, dy: -1 },
+  { label: "往右 →", say: "右", dx: -1, dy: 0 },
+  { label: "往下 ↓", say: "下", dx: 0, dy: 1 },
+  { label: "往左 ←", say: "左", dx: 1, dy: 0 },
+];
+function dirIndex(sg, el) { return Math.min(3, Math.floor(el / (sg.dur / 4))); }
+
+// ================= 小工具 =================
+const $ = id => document.getElementById(id);
+function show(view) {
+  for (const v of ["home", "run", "done"]) $(v).hidden = v !== view;
+  placeCam();
+}
+
+// ================= 語音 =================
+// 語音口令每次打開都是關閉，不記住上次的選擇
+let voiceOn = false;
+try { localStorage.removeItem("nlw-voice-on"); } catch (e) {} // 清掉舊版本記住的設定
+const canSpeak = "speechSynthesis" in window;
+
+function renderVoiceBtn() {
+  const b = $("voiceBtn");
+  b.setAttribute("aria-pressed", String(voiceOn));
+  b.textContent = canSpeak ? (voiceOn ? "🔊 語音口令：開" : "🔈 語音口令：關") : "🔈 這個瀏覽器不支援語音";
+  b.disabled = !canSpeak;
+}
+// 瀏覽器不會告訴我們語音是男是女，只能用語音名稱判斷。
+// 女聲（依優先順序）：Apple 美佳／Flo／Sandy／Shelley／婷婷／善怡、Google 國語、Microsoft 曉臻／曉雨／涵涵／雅婷 等
+const FEMALE_VOICES = [
+  /meijia|美佳/i, /google.*(國語|臺灣|台灣)/i, /hsiaochen|曉臻/i, /hsiaoyu|曉雨/i, /hanhan|涵涵/i, /yating|雅婷/i,
+  /^flo\b/i, /^sandy\b/i, /^shelley\b/i,
+  /tingting|婷婷/i, /yu-?shu|語舒/i, /sinji|善怡/i, /xiaoxiao|曉曉/i, /xiaoyi|曉伊/i, /huihui|慧慧/i, /yaoyao|瑤瑤/i,
+  /hiugaai|曉佳/i, /hiumaan|曉曼/i, /google/i, /^grandma\b/i,
+];
+const MALE_VOICES = /eddy|reed|rocko|grandpa|li-?mu|aasing|zhiwei|志偉|kangkang|康康|danny|yunjhe|雲哲|yunxi|yunjian|yunyang|wanlung/i;
+let voiceIsFemale = false;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => /^zh/i.test(v.lang));
+  const region = v => /zh[-_]TW/i.test(v.lang) ? 0 : /zh[-_]HK/i.test(v.lang) ? 1 : 2;
+  let best = null, bestScore = Infinity;
+  for (const v of vs) {
+    const i = FEMALE_VOICES.findIndex(re => re.test(v.name));
+    if (i < 0) continue;
+    const score = i * 10 + region(v); // 名單越前面越優先，同名時台灣 > 香港 > 其他
+    if (score < bestScore) { best = v; bestScore = score; }
+  }
+  voiceIsFemale = !!best;
+  if (best) return best;
+  // 找不到已知女聲：至少避開已知男聲
+  const notMale = vs.filter(v => !MALE_VOICES.test(v.name)).sort((a, b) => region(a) - region(b));
+  return notMale[0] || vs.sort((a, b) => region(a) - region(b))[0] || null;
+}
+function speak(text, interrupt) {
+  if (!voiceOn || !canSpeak) return;
+  if (interrupt) speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice();
+  if (v) u.voice = v;
+  u.lang = v ? v.lang : "zh-TW";
+  u.rate = 1.05;
+  u.pitch = voiceIsFemale ? 1 : 1.3; // 沒有女聲可用時，把音調調高一點
+  speechSynthesis.speak(u);
+}
+$("voiceBtn").addEventListener("click", () => {
+  voiceOn = !voiceOn;
+  renderVoiceBtn();
+  if (voiceOn) speak("語音口令已開啟", true); else if (canSpeak) speechSynthesis.cancel();
+});
+if (canSpeak) speechSynthesis.onvoiceschanged = () => {};
+
+// ================= 首頁 =================
+function renderHome() {
+  const ol = $("actionList");
+  ol.innerHTML = "";
+  ACTIONS.forEach((a, i) => {
+    const li = document.createElement("li");
+    const n = document.createElement("span"); n.className = "num"; n.textContent = i + 1;
+    const box = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = a.name;
+    const p = document.createElement("p"); p.textContent = a.desc;
+    box.append(b, p); li.append(n, box); ol.append(li);
+  });
+  const total = buildSegs().reduce((s, x) => s + x.dur, 0);
+  $("totalTime").textContent = `約 ${Math.round(total / 30) / 2} 分鐘`;
+  $("actionCount").textContent = ACTIONS.length;
+  $("doneCount").textContent = ACTIONS.length;
+}
+
+// ================= 流程 =================
+function buildSegs() {
+  const s = [{ type: "prep", dur: T.prep }];
+  ACTIONS.forEach((a, ai) => {
+    s.push({ type: "intro", a, ai, dur: T.intro });
+    for (let r = 1; r <= T.reps; r++) {
+      s.push({ type: "hold", a, ai, rep: r, dur: a.hold || T.hold });
+      if (r < T.reps) s.push({ type: "rest", a, ai, rep: r, dur: T.rest });
+    }
+    s.push({ type: "cele", a, ai, dur: T.cele });
+  });
+  return s;
+}
+
+let run = null;
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+function start() {
+  stopRun(false);
+  const segs = buildSegs();
+  const praises = shuffle(PRAISES).slice(0, ACTIONS.length - 1).concat(LAST_PRAISE);
+  run = { segs, i: -1, segStart: 0, total: segs.reduce((s, x) => s + x.dur, 0), before: 0, praises, timer: 0,
+          paused: false, pausedAt: 0, lastDir: -1 };
+  show("run");
+  renderCtrl();
+  keepAwake(true);
+  enter(0);
+  run.timer = setInterval(tick, 100);
+}
+
+function enter(i) {
+  if (!run) return;
+  if (run.i >= 0) run.before += run.segs[run.i].dur;
+  run.i = i;
+  if (i >= run.segs.length) return finish();
+  const sg = run.segs[i];
+  run.segStart = performance.now();
+  hideCele();
+
+  run.lastDir = -1;
+
+  if (sg.type === "prep") {
+    $("stepText").textContent = "準備";
+    $("aName").textContent = "準備好了嗎？";
+    $("aDesc").textContent = "坐好、肩膀放鬆，眉頭不要皺。";
+    speak("準備開始。", true);
+  } else {
+    $("stepText").textContent = `動作 ${sg.ai + 1} / ${ACTIONS.length}`;
+    $("aName").textContent = sg.a.name;
+    $("aDesc").textContent = sg.a.desc;
+    if (sg.type === "intro") speak(sg.a.cue, true);
+    // 「上下左右動」改由每個方向的語音帶動作，不唸次數
+    if (sg.type === "hold" && sg.a.id !== "move") speak(NUM[sg.rep - 1], sg.rep > 1);
+    if (sg.type === "rest") speak("放鬆", true);
+    if (sg.type === "cele") {
+      showCele(run.praises[sg.ai], `「${sg.a.name}」完成`);
+      speak(run.praises[sg.ai], true);
+    }
+  }
+  renderPhase(sg);
+  renderDots(sg);
+  tick();
+}
+
+function renderPhase(sg) {
+  const phase = $("phase");
+  phase.classList.toggle("rest", sg.type === "rest" || sg.type === "prep" || sg.type === "intro");
+  phase.classList.toggle("paused", !!(run && run.paused));
+  if (run && run.paused) { phase.textContent = "已暫停"; return; }
+  phase.textContent = {
+    prep: "馬上開始", intro: "下一個動作", hold: "用力・維持住", rest: "放鬆", cele: "完成！",
+  }[sg.type];
+}
+
+function tick() {
+  if (!run || run.paused) return;
+  const sg = run.segs[run.i];
+  const el = (performance.now() - run.segStart) / 1000;
+  if (el >= sg.dur) { enter(run.i + 1); return; }
+  $("clock").textContent = sg.type === "cele" ? "✓" : Math.ceil(sg.dur - el);
+  $("totalBar").style.width = ((run.before + el) / run.total * 100).toFixed(1) + "%";
+  if (sg.type === "hold" && sg.a.id === "move") {
+    const di = dirIndex(sg, el);
+    $("phase").textContent = DIRS[di].label;
+    if (di !== run.lastDir) {
+      run.lastDir = di;
+      speak(DIRS[di].say, sg.rep > 1 || di > 0);
+    }
+  }
+}
+
+// ===== 停止（暫停）／繼續／結束 =====
+function renderCtrl() {
+  const paused = !!(run && run.paused);
+  $("stopBtn").hidden = paused;
+  $("resumeBtn").hidden = !paused;
+  $("endBtn").hidden = !paused;
+}
+
+function pauseRun() {
+  if (!run || run.paused) return;
+  run.paused = true;
+  run.pausedAt = performance.now();
+  if (canSpeak) speechSynthesis.cancel();
+  hideCele();
+  keepAwake(false);
+  renderPhase(run.segs[run.i]);
+  renderCtrl();
+}
+
+function resumeRun() {
+  if (!run || !run.paused) return;
+  run.segStart += performance.now() - run.pausedAt; // 暫停的時間不算進倒數
+  run.paused = false;
+  const sg = run.segs[run.i];
+  keepAwake(true);
+  renderCtrl();
+  // 在鼓勵動畫時暫停：動畫已經看過了，繼續後直接進下一個動作，不重播
+  if (sg.type === "cele") { enter(run.i + 1); return; }
+  renderPhase(sg);
+  if (sg.type === "hold" && sg.a.id === "move") run.lastDir = -1; // 讓方向語音重新唸一次
+  else speak("繼續", true);
+  tick();
+}
+
+function renderDots(sg) {
+  const box = $("dots");
+  box.innerHTML = "";
+  if (sg.type === "prep") return;
+  for (let r = 1; r <= T.reps; r++) {
+    const d = document.createElement("span");
+    const doneUpTo = sg.type === "cele" ? T.reps : sg.type === "rest" ? sg.rep : sg.type === "hold" ? sg.rep - 1 : 0;
+    if (r <= doneUpTo) d.className = "done";
+    else if (sg.type === "hold" && r === sg.rep) d.className = "now";
+    box.append(d);
+  }
+  const em = document.createElement("em");
+  em.textContent = sg.type === "hold" ? `第 ${sg.rep} / ${T.reps} 下` : sg.type === "intro" ? `共 ${T.reps} 下` : "";
+  box.append(em);
+}
+
+function finish() {
+  clearInterval(run.timer);
+  run = null;
+  hideCele();
+  keepAwake(false);
+  show("done");
+  speak("全部完成，辛苦了！", true);
+}
+
+function stopRun(goHome = true) {
+  if (run) clearInterval(run.timer);
+  run = null;
+  hideCele();
+  keepAwake(false);
+  if (canSpeak) speechSynthesis.cancel();
+  if (goHome) show("home");
+}
+
+// ================= 鼓勵動畫 =================
+let celeTimer = 0;
+function showCele(text, sub) {
+  $("celeText").textContent = text;
+  $("celeSub").textContent = sub;
+  $("celeEmoji").textContent = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+  const box = $("cele");
+  box.querySelectorAll(".spark").forEach(s => s.remove());
+  const marks = ["⭐", "✨", "💖", "🌸", "🎊"];
+  for (let k = 0; k < 14; k++) {
+    const s = document.createElement("span");
+    s.className = "spark";
+    const ang = (Math.PI * 2 * k) / 14 + Math.random() * 0.3;
+    const dist = 140 + Math.random() * 120;
+    s.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+    s.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+    s.textContent = marks[k % marks.length];
+    box.append(s);
+  }
+  // 重新觸發動畫
+  const inner = box.querySelector(".cele-box");
+  inner.style.animation = "none"; void inner.offsetWidth; inner.style.animation = "";
+  box.hidden = false;
+}
+function hideCele() { $("cele").hidden = true; }
+
+// ================= 螢幕不要自動關閉 =================
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* 不支援就算了 */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && run && !run.paused) keepAwake(true);
+});
+
+// ================= 鏡頭檢查（全部在本機瀏覽器內判斷） =================
+const MP_VER = "0.10.14";
+const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+
+const cam = {
+  on: false, stream: null, landmarker: null, loading: false, failed: false, raf: 0, lastVideoTime: -1,
+  face: false, bs: {}, cheek: 0, lipGap: 0, mouth: { x: 0, y: 0 }, relax: [], circle: { key: -1, sx: 0, sy: 0, n: 0 },
+  circleCenter: null, ema: 0, emaKey: "", okState: false,
+};
+
+function placeCam() {
+  const p = $("camPanel");
+  const running = !$("run").hidden;
+  (running ? $("camSlotRun") : $("camSlotHome")).append(p);
+  $("runwrap").classList.toggle("withcam", cam.on);
+  p.hidden = !cam.on;
+}
+
+function renderCamBtn() {
+  const b = $("camBtn");
+  b.setAttribute("aria-pressed", String(cam.on));
+  b.textContent = cam.on ? "📷 鏡頭檢查：開" : "📷 鏡頭檢查：關";
+}
+
+function setVerdict(text, cls, meter) {
+  const v = $("verdict");
+  v.textContent = text;
+  v.className = "verdict" + (cls ? " " + cls : "");
+  $("meter").style.width = Math.max(0, Math.min(1, meter || 0)) * 100 + "%";
+}
+
+function camMsg(text) {
+  const m = $("camMsg");
+  m.textContent = text || "";
+  m.hidden = !text;
+}
+
+async function camStart() {
+  camMsg("");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camMsg("這裡不能使用鏡頭。運動流程和語音不受影響，可以照常使用。");
+    return;
+  }
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false,
+    });
+  } catch (e) {
+    camMsg("沒有拿到鏡頭權限，或這個頁面不允許使用鏡頭。運動流程和語音不受影響，可以照常使用。");
+    return;
+  }
+  const video = $("video");
+  video.srcObject = cam.stream;
+  try { await video.play(); } catch (e) {}
+  cam.on = true;
+  cam.relax = []; cam.circle = { key: -1, sx: 0, sy: 0, n: 0 }; cam.circleCenter = null;
+  renderCamBtn(); placeCam();
+
+  if (!cam.landmarker && !cam.loading) {
+    cam.loading = true;
+    setVerdict("正在載入動作偵測（需要網路，約幾秒）…", "", 0);
+    try {
+      const vision = await import(MP_URL);
+      const files = await vision.FilesetResolver.forVisionTasks(`${MP_URL}/wasm`);
+      const opts = delegate => ({
+        baseOptions: { modelAssetPath: MODEL_URL, delegate },
+        outputFaceBlendshapes: true, runningMode: "VIDEO", numFaces: 1,
+      });
+      try { cam.landmarker = await vision.FaceLandmarker.createFromOptions(files, opts("GPU")); }
+      catch (e) { cam.landmarker = await vision.FaceLandmarker.createFromOptions(files, opts("CPU")); }
+      cam.failed = false;
+    } catch (e) {
+      cam.failed = true;
+      console.error(e);
+    }
+    cam.loading = false;
+  }
+  if (cam.on) loop();
+}
+
+function camStop() {
+  cam.on = false;
+  cancelAnimationFrame(cam.raf);
+  if (cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+  cam.stream = null;
+  $("video").srcObject = null;
+  renderCamBtn(); placeCam();
+}
+
+$("camBtn").addEventListener("click", () => { cam.on ? camStop() : camStart(); });
+
+function loop() {
+  if (!cam.on) return;
+  cam.raf = requestAnimationFrame(loop);
+  if (cam.failed) { setVerdict("動作偵測載入失敗（可能沒有網路）。鏡頭畫面仍可當鏡子對照。", "", 0); return; }
+  if (!cam.landmarker) return;
+  const video = $("video");
+  if (video.readyState < 2 || video.currentTime === cam.lastVideoTime) return;
+  cam.lastVideoTime = video.currentTime;
+  let res;
+  try { res = cam.landmarker.detectForVideo(video, performance.now()); } catch (e) { return; }
+  const now = performance.now();
+  if (res && res.faceLandmarks && res.faceLandmarks.length) {
+    cam.face = true;
+    cam.bs = {};
+    const cats = (res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories) || [];
+    for (const c of cats) cam.bs[c.categoryName] = c.score;
+    measureGeometry(res.faceLandmarks[0], video.videoWidth || 640, video.videoHeight || 480);
+    updateRefs(now);
+  } else {
+    cam.face = false;
+  }
+  renderJudge();
+}
+
+// ================= 臉部量測 =================
+// cheek：臉頰寬度；lipGap：上下唇的距離；mouth：嘴巴中心相對鼻尖的位置（都以兩眼距離為單位，人離鏡頭遠近不影響）
+function measureGeometry(lm, w, h) {
+  const d = (a, b) => Math.hypot((lm[a].x - lm[b].x) * w, (lm[a].y - lm[b].y) * h);
+  const eye = d(33, 263) || 1;
+  cam.cheek = (d(205, 425) + d(207, 427) + d(187, 411) + d(58, 288)) / 4 / eye;
+  cam.lipGap = d(13, 14) / eye;
+  cam.mouth = {
+    x: ((lm[13].x + lm[14].x) / 2 - lm[1].x) * w / eye,
+    y: ((lm[13].y + lm[14].y) / 2 - lm[1].y) * h / eye,
+  };
+}
+
+// 記住「放鬆時」的臉當基準：準備、介紹動作、放鬆的時候（剛換段的 0.8 秒不算，讓臉先回到放鬆）
+function updateRefs(now) {
+  const sg = run && !run.paused ? run.segs[run.i] : null;
+  const el = sg ? (now - run.segStart) / 1000 : 99;
+  const relaxed = !run || (sg && (sg.type === "prep" || sg.type === "intro" || sg.type === "rest") && el > 0.8);
+  if (relaxed) {
+    cam.relax.push({ t: now, cheek: cam.cheek, x: cam.mouth.x, y: cam.mouth.y });
+    while (cam.relax.length && now - cam.relax[0].t > 30000) cam.relax.shift();
+  }
+  // 「上下左右動」：每做完一圈，把這一圈嘴巴的平均位置當作下一圈的中心點
+  if (sg && sg.type === "hold" && sg.a.id === "move") {
+    if (cam.circle.key !== run.i) {
+      if (cam.circle.n > 10) cam.circleCenter = { x: cam.circle.sx / cam.circle.n, y: cam.circle.sy / cam.circle.n };
+      cam.circle = { key: run.i, sx: 0, sy: 0, n: 0 };
+    }
+    cam.circle.sx += cam.mouth.x; cam.circle.sy += cam.mouth.y; cam.circle.n++;
+  }
+}
+
+function median(arr) {
+  if (!arr.length) return 0;
+  const s = arr.slice().sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+}
+function relaxRef() {
+  if (cam.relax.length < 10) return null;
+  return {
+    cheek: median(cam.relax.map(o => o.cheek)),
+    x: median(cam.relax.map(o => o.x)),
+    y: median(cam.relax.map(o => o.y)),
+  };
+}
+
+// 回傳 0 以上的分數，1 以上代表「做到了」
+function measure(sg, el) {
+  const g = k => cam.bs[k] || 0;
+  const ref = relaxRef();
+  switch (sg.a.id) {
+    case "pucker":
+      return g("mouthPucker") / 0.45;
+    case "blow":
+      return Math.max(g("mouthFunnel") / 0.3, g("mouthPucker") / 0.45);
+    case "puff": {
+      // 兩種證據取較高的：偵測工具的「鼓頰」分數，或臉頰比放鬆時寬 2% 以上
+      const byShape = g("cheekPuff") / 0.12;
+      const byWidth = ref ? (cam.cheek / ref.cheek - 1) / 0.02 : 0;
+      const s = Math.max(byShape, byWidth);
+      // 鼓嘴時嘴唇是閉著的；嘴巴張開就打折
+      return cam.lipGap < 0.12 ? s : s * 0.5;
+    }
+    case "move": {
+      const center = cam.circleCenter || ref;
+      if (!center) return 0;
+      const dir = DIRS[dirIndex(sg, el)];
+      // 嘴巴往「現在該去的方向」移動了多少（兩眼距離的 4% 算到位）
+      const along = (cam.mouth.x - center.x) * dir.dx + (cam.mouth.y - center.y) * dir.dy;
+      return Math.min(g("mouthPucker") / 0.25, along / 0.04);
+    }
+  }
+  return 0;
+}
+
+function renderJudge() {
+  if (!cam.face) { setVerdict("看不到臉，請正對鏡頭、光線亮一點", "no", 0); cam.okState = false; return; }
+  const sg = run ? run.segs[run.i] : null;
+  if (run && run.paused) { cam.okState = false; cam.ema = 0; cam.emaKey = ""; setVerdict("已暫停", "", 0); return; }
+  if (!sg || sg.type !== "hold") {
+    cam.okState = false; cam.ema = 0;
+    setVerdict(!run ? "✓ 有看到你的臉，可以開始了" : sg && sg.type === "cele" ? "完成！" : "放鬆一下", "", 0);
+    return;
+  }
+  const el = (performance.now() - run.segStart) / 1000;
+  // 「上下左右動」每換一個方向就重新判斷
+  const key = run.i + ":" + (sg.a.id === "move" ? dirIndex(sg, el) : "");
+  if (cam.emaKey !== key) { cam.emaKey = key; cam.ema = 0; cam.okState = false; }
+  const raw = Math.max(0, measure(sg, el));
+  cam.ema = cam.ema * 0.7 + raw * 0.3;
+  if (!cam.okState && cam.ema >= 1) cam.okState = true;
+  else if (cam.okState && cam.ema < 0.8) cam.okState = false;
+  setVerdict(cam.okState ? "✓ 做對了" : "還沒做到", cam.okState ? "ok" : "no", cam.ema);
+}
+
+// ================= 事件 =================
+$("startBtn").addEventListener("click", start);
+$("againBtn").addEventListener("click", start);
+$("homeBtn").addEventListener("click", () => show("home"));
+$("stopBtn").addEventListener("click", pauseRun);
+$("resumeBtn").addEventListener("click", resumeRun);
+$("endBtn").addEventListener("click", () => stopRun(true));
+
+renderVoiceBtn();
+renderCamBtn();
+renderHome();
+show("home");
+</script>
+</body>
+</html>
